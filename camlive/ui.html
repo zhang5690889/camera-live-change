@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>camlive controls</title>
+<style>
+ body{font-family:-apple-system,system-ui,sans-serif;max-width:520px;margin:24px auto;padding:0 16px;color:#222}
+ fieldset{border:1px solid #ddd;border-radius:8px;margin:14px 0;padding:10px 14px}
+ legend{font-weight:600}
+ label{display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:12px}
+ input[type=range]{flex:1}
+ .val{width:44px;text-align:right;font-variant-numeric:tabular-nums;color:#555}
+ #stats{color:#666;font-size:13px}
+ button{margin-right:6px}
+</style></head><body>
+<h2>camlive</h2>
+<div id="stats">connecting…</div>
+
+<fieldset><legend>Eye gaze</legend>
+ <label>Enable <input type="checkbox" data-k="gaze_enabled"></label>
+ <label>Horizontal <input type="range" min="-0.3" max="0.3" step="0.01" data-k="gaze_x"><span class="val"></span></label>
+ <label>Vertical <input type="range" min="-0.15" max="0.15" step="0.01" data-k="gaze_y"><span class="val"></span></label>
+ <label>Strength <input type="range" min="0" max="1" step="0.05" data-k="gaze_strength"><span class="val"></span></label>
+ <button onclick="send({gaze_enabled:true,gaze_x:0,gaze_y:0})">Look at camera</button>
+</fieldset>
+
+<fieldset><legend>Skin</legend>
+ <label>Tone <select data-k="skin_tone"></select></label>
+ <label>Strength <input type="range" min="0" max="1" step="0.05" data-k="skin_strength"><span class="val"></span></label>
+ <label>Smoothing <input type="range" min="0" max="1" step="0.05" data-k="skin_smooth"><span class="val"></span></label>
+</fieldset>
+
+<fieldset><legend>Hair</legend>
+ <label>Color <select data-k="hair_color"></select></label>
+ <label>Strength <input type="range" min="0" max="1" step="0.05" data-k="hair_strength"><span class="val"></span></label>
+ <label>Volume (slim ↔ big) <input type="range" min="-1" max="1" step="0.05" data-k="hair_volume"><span class="val"></span></label>
+</fieldset>
+
+<fieldset><legend>Other</legend>
+ <label>Background blur <input type="range" min="0" max="1" step="0.05" data-k="bg_blur"><span class="val"></span></label>
+ <label>Mirror <input type="checkbox" data-k="mirror"></label>
+</fieldset>
+<button onclick="send({gaze_enabled:false,skin_tone:'none',skin_smooth:0,hair_color:'none',hair_volume:0,bg_blur:0})">Reset all</button>
+
+<script>
+const els=[...document.querySelectorAll('[data-k]')];
+async function send(o){const r=await fetch('/api/settings',{method:'POST',body:JSON.stringify(o)});apply((await r.json()).settings);}
+function apply(s){for(const e of els){const v=s[e.dataset.k];if(e.type==='checkbox')e.checked=v;else e.value=v;
+  const sp=e.nextElementSibling;if(sp&&sp.classList.contains('val'))sp.textContent=(+v).toFixed(2);}}
+els.forEach(e=>e.addEventListener('input',()=>send({[e.dataset.k]:e.type==='checkbox'?e.checked:e.value})));
+async function poll(first){const d=await (await fetch('/api/settings')).json();
+  if(first){for(const k of ['skin_tone','hair_color']){const sel=document.querySelector(`[data-k=${k}]`);
+    sel.innerHTML=d.options[k].map(o=>`<option>${o}</option>`).join('');} apply(d.settings);}
+  const st=d.stats;document.getElementById('stats').textContent=
+   `${st.fps} fps · ${st.proc_ms} ms/frame · virtual camera: ${st.virtual_camera||'NOT AVAILABLE (preview only)'}`;}
+poll(true);setInterval(()=>poll(false).catch(()=>{}),1000);
+</script></body></html>
